@@ -173,7 +173,7 @@ std::vector<Star> CenterOfGravityAlgorithm::Go(unsigned char* image, int imageWi
     std::vector<Star> result;
 
     std::vector<unsigned char> rowMax;
-    int cutoff = BasicThreshold(image, imageWidth, imageHeight, &rowMax);
+    int cutoff = BasicThresholdOnePass(image, imageWidth, imageHeight, &rowMax);
     const int offsets[] = {1, -1, imageWidth, -imageWidth};
     const long n = imageWidth * imageHeight;
     std::vector<bool> visited(n, false);
