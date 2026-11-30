@@ -18,7 +18,7 @@ TEST_CASE("Shell Script readme-examples-test cppified")
 
     CHECK(RunTestCMD("./lost pipeline "
     "--generate 1 "
-    "--plot-rw-input " + fs::absolute(tmpPath).string() + "/raw-input.png "
+    "--plot-raw-input " + fs::absolute(tmpPath).string() + "/raw-input.png "
     "--plot-input " + fs::absolute(tmpPath).string() + "/input.png") == "0");
 
     CHECK(RunTestCMD("./lost pipeline "
