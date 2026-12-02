@@ -23,11 +23,11 @@ TEST_CASE("CatalogStarMagnitudeCompare") {
     CatalogStar dim(0, 0, 500, 2);
 
     CHECK(CatalogStarMagnitudeCompare(bright, dim));
-    CHECK(CatalogStarMagnitudeCompare(dim, bright));
+    CHECK(!CatalogStarMagnitudeCompare(dim, bright));
 
     // equal magnitudes: neither comes before the other
     CatalogStar same(1, 1, 100, 3);
-    CHECK(CatalogStarMagnitudeCompare(bright, same));
+    CHECK(!CatalogStarMagnitudeCompare(bright, same));
 }
 
 TEST_CASE("NarrowCatalog") {
@@ -68,5 +68,5 @@ TEST_CASE("Serialize and deserialize catalog") {
  
 TEST_CASE("MagToBrightness") {
     CHECK(MagToBrightness(0) == Approx(1.0));
-    CHECK(MagToBrightness(0) / MagToBrightness(500) == Approx(100.0));
+    CHECK(MagToBrightness(0) / MagToBrightness(5) == Approx(100.0));
 }
