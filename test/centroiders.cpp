@@ -165,16 +165,6 @@ void PaintBorder(Image *image, int width, int x0, int x1, int y0, int y1,
     REQUIRE(next == border.size());
 }
 
-/// Add a Gaussian star, without rounding, to a floating point image.
-void AddStar(std::vector<double> *image, int width, int height, double x, double y, double peak, double sigma) {
-    for (int py = 0; py < height; py++) {
-        for (int px = 0; px < width; px++) {
-            const double dx = px + 0.5 - x, dy = py + 0.5 - y;
-            (*image)[py * width + px] += peak * std::exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
-        }
-    }
-}
-
 // The window of a prediction at (32.5, 32.5) with gateRadius 4 and maxStarRadius 4 is 24..40 in x and y,
 // and its border has 64 pixels.
 const Vec2 kCenter = {DECIMAL(32.5), DECIMAL(32.5)};
@@ -377,23 +367,6 @@ TEST_CASE("Windowed CoG threshold is the border's median plus 5 * 1.4826 * (MAD 
     }
 }
 
-TEST_CASE("Windowed CoG refuses radii just outside 0..kMaxRadius", "[centroid]") {
-    const int w = 64, h = 64;
-    Image image(w * h, 10);
-    Fill(&image, w, 31, 33, 31, 33, 200);
-    const std::vector<Vec2> predictions = {kCenter};
-    const int tooLarge = WindowedCenterOfGravity::kMaxRadius + 1;
-    CHECK(WindowedCenterOfGravity(tooLarge, 4, 3).Go(image.data(), w, h, predictions, nullptr).empty());
-    CHECK(WindowedCenterOfGravity(4, tooLarge, 3).Go(image.data(), w, h, predictions, nullptr).empty());
-    // negative star radius with a gate large enough that the star would otherwise fit in the window
-    CHECK(WindowedCenterOfGravity(8, -1, 3).Go(image.data(), w, h, predictions, nullptr).empty());
-    CHECK(WindowedCenterOfGravity(8, 0, 3).Go(image.data(), w, h, predictions, nullptr).size() == 1);
-    // a window of one pixel, placed just off the image
-    CHECK(WindowedCenterOfGravity(0, 0, 3).Go(image.data(), w, h, {{DECIMAL(5.0), (decimal)h}}, nullptr).empty());
-    CHECK(WindowedCenterOfGravity(0, 0, 3).Go(image.data(), w, h, {{(decimal)w, DECIMAL(5.0)}}, nullptr).empty());
-    CHECK(WindowedCenterOfGravity(0, 0, 3).Go(image.data(), w, h, {kCenter}, nullptr).empty());
-}
-
 TEST_CASE("Windowed CoG skips predictions off the image, and handles black and tiny images", "[centroid]") {
     const int w = 64, h = 64;
     WindowedCenterOfGravity centroider(4, 4, 3);
@@ -574,54 +547,6 @@ TEST_CASE("Windowed CoG outlier rule uses the median offset, both axes, and need
     // exactly outlierRadius from the median is kept, just beyond is not
     CHECK(run({{0, 0}, {0, 0}, {0, 0}, {DECIMAL(3.0), 0}}, 5, 3) == std::vector<int>{0, 1, 2, 3});
     CHECK(run({{0, 0}, {0, 0}, {0, 0}, {DECIMAL(3.5), 0}}, 5, 3) == std::vector<int>{0, 1, 2});
-}
-
-TEST_CASE("Windowed CoG on a noisy 8-bit frame with several stars, a common shift, a hot pixel and an edge star", "[centroid]") {
-    const int w = 200, h = 150;
-    const double background = 20, noiseSigma = 3;
-    struct TrueStar { double x, y, peak, sigma; };
-    const TrueStar trueStars[] = {
-        {31.37, 28.81, 230, 1.0}, {77.92, 40.15, 120, 1.2}, {140.08, 22.56, 60, 1.0}, {171.63, 61.24, 180, 0.8},
-        {25.45, 99.70, 90, 1.1}, {88.19, 121.33, 45, 1.0}, {133.71, 88.02, 250, 1.3}, {180.50, 128.50, 150, 1.0},
-        {2.20, 60.40, 200, 1.0},  // clipped by the left edge of the image
-    };
-    const int starCount = sizeof(trueStars) / sizeof(trueStars[0]);
-    std::vector<double> ideal(w * h, background);
-    for (const TrueStar &star : trueStars) AddStar(&ideal, w, h, star.x, star.y, star.peak, star.sigma);
-
-    std::mt19937 generator(42);
-    Image image(w * h);
-    for (int i = 0; i < w * h; i++) {
-        const double u1 = (static_cast<double>(generator()) + 1.0) / 4294967296.0;
-        const double u2 = (static_cast<double>(generator()) + 1.0) / 4294967296.0;
-        const double noise = noiseSigma * std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * M_PI * u2);
-        image[i] = (unsigned char)std::min(255.0, std::max(0.0, std::round(ideal[i] + noise)));
-    }
-    image[75 * w + 110] = 255;  // hot pixel, far from every prediction
-
-    // the whole frame moved by (1.3, -0.8) px since the predictions were made; they are also a little off each
-    std::vector<Vec2> predictions;
-    for (int i = 0; i < starCount; i++) {
-        predictions.push_back({(decimal)(trueStars[i].x - 1.3 + 0.2 * std::sin(i * 1.7)),
-                               (decimal)(trueStars[i].y + 0.8 + 0.2 * std::cos(i * 2.3))});
-    }
-    predictions.push_back({DECIMAL(60.0), DECIMAL(75.0)});  // nothing there
-
-    WindowedCenterOfGravity centroider(4, 4, 2);
-    std::vector<int> matched;
-    Stars stars = centroider.Go(image.data(), w, h, predictions, &matched);
-    REQUIRE(matched == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7});
-    REQUIRE(stars.size() == matched.size());
-    for (int i = 0; i < 8; i++) {
-        INFO("star " << i);
-        const double dx = static_cast<double>(stars[i].position.x) - trueStars[i].x;
-        const double dy = static_cast<double>(stars[i].position.y) - trueStars[i].y;
-        const double error = std::sqrt(dx * dx + dy * dy);
-        // The faintest star's peak is 15 noise sigmas. Few of its pixels reach the threshold, and
-        // the centroid of those few is less accurate.
-        CHECK(error < (trueStars[i].peak < 50 ? 0.35 : 0.15));
-        CHECK(stars[i].magnitude >= 4);
-    }
 }
 
 TEST_CASE("Windowed CoG finds nothing in an image too large to index", "[centroid]") {

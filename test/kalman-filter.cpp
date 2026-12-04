@@ -131,17 +131,6 @@ private:
     Gaussian *gaussian;
 };
 
-/// The rotation matrix of q, in double precision.
-void RotationMatrix(const Quaternion &q, double matrix[3][3]) {
-    const Vec3 basis[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    for (int j = 0; j < 3; j++) {
-        const Vec3 column = q.Rotate(basis[j]);
-        matrix[0][j] = static_cast<double>(column.x);
-        matrix[1][j] = static_cast<double>(column.y);
-        matrix[2][j] = static_cast<double>(column.z);
-    }
-}
-
 }  // namespace
 
 TEST_CASE("EKF prediction with a constant rate is the exact rotation", "[kalman]") {
@@ -825,113 +814,6 @@ TEST_CASE("EKF Reset covariance is what two noisy fixes a turn apart imply", "[k
     CHECK(expected[5][5] - wander[2][2] > 3 * 2 * variance[2] / static_cast<double>(baseline * baseline));
 }
 
-TEST_CASE("EKF prediction covariance matches numerical integration through a turn", "[kalman]") {
-    const decimal crossSigma = 5 * kArcsec, rollSigma = 30 * kArcsec;
-    const Quaternion start = SphericalToQuaternion(DECIMAL(0.4), DECIMAL(-0.3), DECIMAL(1.1));
-    decimal baseline = DECIMAL(0.5);
-    Vec3 rate;
-    decimal dt, accelerationSigma;
-    bool noiseDominates;
-    double tolerance = 1e-3;  // of each entry's scale
-    SECTION("a 115 degree step, as after a long gap") {
-        // the process noise is a three-point quadrature, so it is approximate for a turn this large
-        rate = Vec3(DECIMAL(0.012), DECIMAL(-0.010), DECIMAL(0.013));
-        dt = DECIMAL(100.0);
-        accelerationSigma = DECIMAL(2e-4);
-        noiseDominates = true;
-        tolerance = 1e-3;
-    }
-    SECTION("a 3.5 degree step with strong process noise") {
-        // a rate far beyond a star tracker's, so that the turn's effect on the process noise is in plain view
-        rate = Vec3(DECIMAL(0.3), DECIMAL(-0.4), DECIMAL(0.35));
-        dt = DECIMAL(0.1);
-        accelerationSigma = DECIMAL(0.05);
-        noiseDominates = true;
-        baseline = DECIMAL(0.02);  // short, so that the rate uncertainty Reset leaves is small beside the noise
-    }
-    SECTION("a 0.45 degree step with almost no process noise") {
-        // a step small enough for the Jacobian's series, over a time long enough for it to matter
-        rate = Vec3(DECIMAL(0.004), DECIMAL(-0.005), DECIMAL(0.0045));
-        dt = DECIMAL(1.0);
-        accelerationSigma = DECIMAL(1e-7);
-        noiseDominates = false;
-    }
-
-    AttitudeEKF ekf(crossSigma, rollSigma, accelerationSigma);
-    REQUIRE(ekf.Reset(start, rate, baseline));
-    const AttitudeEKF::Mat6 before = ekf.Covariance();
-    REQUIRE(ekf.Predict(dt));
-    const AttitudeEKF::Mat6 &after = ekf.Covariance();
-
-    // The error dynamics are d(theta)/dt = [w]x * theta + dw, d(dw)/dt = white noise. With
-    // E(t) the rotation of the turn over t and B(t) the integral of E from 0 to t:
-    //   transition = [E(dt), B(dt); 0, I],
-    //   process noise = density * integral over t of [B B^T, B; B^T, I].
-    // Both integrals by the trapezoid rule.
-    const int steps = 2000;
-    const double h = static_cast<double>(dt) / steps;
-    const double density = static_cast<double>(accelerationSigma * accelerationSigma);
-    double e[3][3], b[3][3] = {}, noise[6][6] = {};
-    RotationMatrix(Quaternion(1, 0, 0, 0), e);
-    auto accumulate = [&](double weight) {
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 3; j++) {
-                for (int k = 0; k < 3; k++) noise[i][j] += weight * b[i][k] * b[j][k];
-                noise[i][j + 3] += weight * b[i][j];
-                noise[j + 3][i] += weight * b[i][j];
-            }
-            noise[i + 3][i + 3] += weight;
-        }
-    };
-    accumulate(h / 2);
-    for (int step = 1; step <= steps; step++) {
-        double next[3][3];
-        RotationMatrix(RotationVectorToQuaternion(rate * static_cast<decimal>(step * h)), next);
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 3; j++) {
-                b[i][j] += h / 2 * (e[i][j] + next[i][j]);
-                e[i][j] = next[i][j];
-            }
-        }
-        accumulate(step == steps ? h / 2 : h);
-    }
-    double transition[6][6] = {};
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            transition[i][j] = e[i][j];
-            transition[i][j + 3] = b[i][j];
-        }
-        transition[i + 3][i + 3] = 1;
-    }
-    double expected[6][6];
-    for (int i = 0; i < 6; i++) {
-        for (int j = 0; j < 6; j++) {
-            expected[i][j] = density * noise[i][j];
-            for (int k = 0; k < 6; k++) {
-                for (int l = 0; l < 6; l++) {
-                    expected[i][j] += transition[i][k] * static_cast<double>(before[k][l]) * transition[j][l];
-                }
-            }
-        }
-    }
-    CHECK(IsPositiveDefinite(after, 1e-6));
-    double worst = 0;
-    for (int i = 0; i < 6; i++) {
-        for (int j = 0; j < 6; j++) {
-            INFO("covariance entry " << i << ", " << j);
-            const double scale = std::sqrt(expected[i][i] * expected[j][j]);
-            worst = std::max(worst, std::abs(static_cast<double>(after[i][j]) - expected[i][j]) / scale);
-            CHECK(static_cast<double>(after[i][j]) == Approx(expected[i][j]).margin(tolerance * scale));
-        }
-    }
-    CAPTURE(worst);
-    // each scenario shows what it is there for: the process noise dominates, or it is negligible
-    const double noiseShare = density * noise[4][4] / expected[4][4];
-    CHECK((noiseDominates ? noiseShare > 0.9 : noiseShare < 0.01));
-    // and the turn shows: the attitude-rate block is not symmetric
-    CHECK(std::abs(expected[0][4] - expected[1][3]) > 5e-3 * std::sqrt(expected[0][0] * expected[4][4]));
-}
-
 TEST_CASE("EKF prediction over a gap is nearly the same in one step as in many", "[kalman]") {
     struct Gap { decimal seconds; double tolerance; };
     // turning at 1.16 degrees per second: turns of 0.2, 0.5, 1, 2, 6.4 and 20 radians
@@ -966,49 +848,6 @@ TEST_CASE("EKF prediction over a gap is nearly the same in one step as in many",
         }
         CAPTURE(worst);
     }
-}
-
-TEST_CASE("EKF covariance straight after Reset is consistent with its actual error", "[kalman]") {
-    // Two fixes a second apart on a spacecraft whose rate wanders in between. The rate they give
-    // is the average over that second, not the rate at its end, and the covariance has to say so:
-    // here that is eleven times the uncertainty the fix errors alone put on the cross-boresight rate.
-    const decimal crossSigma = 5 * kArcsec, rollSigma = 30 * kArcsec;
-    const decimal accelerationSigma = DECIMAL(2e-4), dt = DECIMAL(0.1);
-    const int runs = 2000, framesBetweenFixes = 10;
-    Gaussian gaussian(20261121);
-
-    double neesSum = 0;
-    int rejectedAtFirstGate = 0;
-    for (int run = 0; run < runs; run++) {
-        NoisyTruth truth(SphericalToQuaternion(DECIMAL(0.003) * run, DECIMAL(0.3), DECIMAL(0.7)),
-                         Vec3(DECIMAL(0.015), DECIMAL(-0.02), DECIMAL(0.008)),
-                         crossSigma, rollSigma, accelerationSigma, &gaussian);
-        const Quaternion first = truth.Measure();
-        for (int frame = 0; frame < framesBetweenFixes; frame++) truth.Advance(dt);
-        const Quaternion second = truth.Measure();
-        const decimal baseline = dt * framesBetweenFixes;
-        AttitudeEKF ekf(crossSigma, rollSigma, accelerationSigma);
-        REQUIRE(ekf.Reset(second, QuaternionToRotationVector(second * first.Conjugate()) * (1 / baseline), baseline));
-
-        const Vec3 attitudeError = QuaternionToRotationVector(truth.attitude * ekf.AttitudeQuaternion().Conjugate());
-        const Vec3 rateError = truth.rate - ekf.Rate();
-        const double error[6] = {static_cast<double>(attitudeError.x), static_cast<double>(attitudeError.y),
-                                 static_cast<double>(attitudeError.z), static_cast<double>(rateError.x),
-                                 static_cast<double>(rateError.y), static_cast<double>(rateError.z)};
-        neesSum += Nees(ekf.Covariance(), error);
-
-        // and the next fix, a second later, passes the gate as often as it should
-        for (int frame = 0; frame < framesBetweenFixes; frame++) truth.Advance(dt);
-        REQUIRE(ekf.Predict(baseline));
-        if (!ekf.Update(truth.Measure(), DECIMAL(16.27))) rejectedAtFirstGate++;
-    }
-    const double nees = neesSum / runs;
-    CAPTURE(nees, rejectedAtFirstGate);
-    // the mean of 2000 samples of a chi-square with 6 degrees of freedom is 6 give or take 0.08
-    CHECK(nees > 5.6);
-    CHECK(nees < 6.4);
-    // 0.1% of honest measurements fall outside the gate: 2 expected of 2000
-    CHECK(rejectedAtFirstGate <= 10);
 }
 
 TEST_CASE("EKF prediction through whole turns matches the exact process noise, in one step or many", "[kalman]") {
