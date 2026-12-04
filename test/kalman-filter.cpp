@@ -34,7 +34,7 @@ class Gaussian {
 public:
     explicit Gaussian(unsigned seed) : generator(seed) { }
     decimal operator()() {
-        // Box-Muller; (0, 1] uniforms
+        // Box-Muller, with uniforms in (0, 1]
         const double u1 = (static_cast<double>(generator()) + 1.0) / 4294967296.0;
         const double u2 = (static_cast<double>(generator()) + 1.0) / 4294967296.0;
         return static_cast<decimal>(std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * M_PI * u2));
@@ -381,7 +381,7 @@ TEST_CASE("EKF Reset from two fixes with no turn between them stores a unit atti
     const decimal scale = DECIMAL(1.0002);
     const Quaternion scaled(start.real * scale, start.i * scale, start.j * scale, start.k * scale);
     const Vec3 rate(0, 0, 0);
-    // the rate is the average over the baseline; angular acceleration makes the rate at its end differ
+    // the rate is the average over the baseline, and angular acceleration makes the rate at its end differ
     const decimal accelerationSigma = DECIMAL(5e-4);
     const decimal wander = accelerationSigma * accelerationSigma * baseline / 3;
     // it is a real part of the rate variance: more than the cross-boresight fix errors' share

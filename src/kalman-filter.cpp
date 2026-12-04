@@ -15,7 +15,7 @@ using Mat6 = AttitudeEKF::Mat6;
 Quaternion RotationVectorToQuaternion(const Vec3 &v) {
     // Implements Exp(v) = cos(theta/2) + u sin(theta/2), with theta = |v| and u = v / theta
     decimal angle = v.Magnitude();
-    // first order; exact to rounding for angles this small
+    // first order, which is exact to rounding for angles this small
     if (angle < DECIMAL(1e-12)) {
         return Quaternion(DECIMAL(1.0), v.x / 2, v.y / 2, v.z / 2);
     }
@@ -24,11 +24,11 @@ Quaternion RotationVectorToQuaternion(const Vec3 &v) {
 
 Vec3 QuaternionToRotationVector(const Quaternion &q) {
     // Implements Log(q) = 2 * vec * arctan(|vec|, w) / |vec|, with w the real part and vec the vector part
-    // q and -q are the same rotation; pick the one with the smaller angle
+    // q and -q are the same rotation, so pick the one with the smaller angle
     decimal sign = q.real < 0 ? DECIMAL(-1.0) : DECIMAL(1.0);
     Vec3 axis = Vec3(q.i, q.j, q.k) * sign;
     decimal sinHalf = axis.Magnitude();
-    // first order; avoids dividing by zero at the identity
+    // first order, which avoids dividing by zero at the identity
     if (sinHalf < DECIMAL(1e-12)) {
         return axis * DECIMAL(2.0);
     }
@@ -211,7 +211,7 @@ AttitudeEKF::AttitudeEKF(decimal crossBoresightSigma, decimal rollSigma, decimal
     : q(DECIMAL(1.0), 0, 0, 0), w(0, 0, 0), P{},
       R{rollSigma * rollSigma, crossBoresightSigma * crossBoresightSigma, crossBoresightSigma * crossBoresightSigma},
       accelerationVariance(angularAccelerationSigma * angularAccelerationSigma),
-      // refuses NaN too; the squares are checked in case one overflows or underflows
+      // refuses NaN too. The squares are checked in case one overflows or underflows
       settingsValid(crossBoresightSigma > 0 && rollSigma > 0 && angularAccelerationSigma >= 0
                     && R[0] > 0 && std::isfinite(R[0]) && R[1] > 0 && std::isfinite(R[1])
                     && std::isfinite(accelerationVariance)),
@@ -331,7 +331,7 @@ bool AttitudeEKF::Predict(decimal dt) {
     if (!initialized || !(dt >= 0) || !std::isfinite(dt)) {
         return false;
     }
-    // refuse a step that turns too far; an overflowing turn is refused too
+    // refuse a step that turns too far, or a turn that overflows
     const decimal stepTurn = w.Magnitude() * dt;
     if (!(stepTurn <= kMaxPredictTurn)) {
         return false;
@@ -387,7 +387,7 @@ bool AttitudeEKF::Predict(decimal dt) {
         }
     }
 
-    // overflow, or a covariance that cannot be held (long time with no fix); keep the last good state
+    // overflow, or a covariance that cannot be held (long time with no fix): keep the last good state
     if (!predicted.IsUnit(kUnitTolerance) || !IsFinite(covariance) || !IsPositiveDefinite(covariance)) {
         return false;
     }
@@ -486,7 +486,7 @@ bool AttitudeEKF::Update(const Quaternion &measured, decimal gate) {
     }
     covariance = Congruence(recenter, covariance);
 
-    // overflow, or a covariance that cannot be held; keep the last good state
+    // overflow, or a covariance that cannot be held: keep the last good state
     if (!corrected.IsUnit(kUnitTolerance) || !IsFinite(correctedRate) || !IsFinite(covariance)
         || !IsPositiveDefinite(covariance)) {
         return false;

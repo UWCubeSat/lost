@@ -415,12 +415,12 @@ Stars WindowedCenterOfGravity::Go(const unsigned char *image, int imageWidth, in
     if (matchedPredictions != nullptr) {
         matchedPredictions->clear();
     }
-    // unusable settings; the last check refuses a NaN outlierRadius too
+    // unusable settings. The last check also refuses a NaN outlierRadius
     if (image == nullptr || gateRadius < 0 || gateRadius > kMaxRadius || maxStarRadius < 0 || maxStarRadius > kMaxRadius
         || !(outlierRadius >= 0)) {
         return Stars();
     }
-    // pixel indices and window coordinates are ints; pixel centers must be exact in a float
+    // pixel indices and window coordinates are ints, and pixel centers must be exact in a float
     if (imageWidth <= 0 || imageHeight <= 0 || imageWidth > kMaxImageSide || imageHeight > kMaxImageSide
         || imageWidth > std::numeric_limits<int>::max() / imageHeight) {
         return Stars();
@@ -428,7 +428,7 @@ Stars WindowedCenterOfGravity::Go(const unsigned char *image, int imageWidth, in
 
     const int halfWindow = gateRadius + maxStarRadius;
     const int windowSide = 2 * halfWindow + 1;
-    // flood fill marks, one per window pixel; a window is never larger than the image
+    // flood fill marks, one per window pixel (a window is never larger than the image)
     const int visitedWidth = std::min(windowSide, imageWidth);
     std::vector<unsigned char> visited(visitedWidth * std::min(windowSide, imageHeight));
     std::vector<int> stack;
@@ -436,11 +436,11 @@ Stars WindowedCenterOfGravity::Go(const unsigned char *image, int imageWidth, in
 
     for (int p = 0; p < (int)predictions.size(); p++) {
         const Vec2 &prediction = predictions[p];
-        // skip predictions off the image; non-finite ones are skipped too
+        // skip predictions that are off the image or not finite
         if (!(prediction.x >= 0 && prediction.x <= imageWidth && prediction.y >= 0 && prediction.y <= imageHeight)) {
             continue;
         }
-        // pixel (x, y) covers [x, x+1) * [y, y+1): this is the pixel containing the prediction
+        // the pixel containing the prediction. Pixel (x, y) covers x to x+1 and y to y+1
         const int windowX0 = (int)DECIMAL_FLOOR(prediction.x) - halfWindow;
         const int windowY0 = (int)DECIMAL_FLOOR(prediction.y) - halfWindow;
         const int windowX1 = windowX0 + windowSide - 1;
@@ -506,7 +506,7 @@ Stars WindowedCenterOfGravity::Go(const unsigned char *image, int imageWidth, in
             if (x == xMin || x == xMax || y == yMin || y == yMax) {
                 touchesEdge = true;  // possibly clipped by the window or the image
             }
-            // twice the level above the background; the factor cancels in the centroid
+            // twice the level above the background (the factor cancels in the centroid)
             const int weight = 2 * image[index] - twiceBackground;
             weightSum += weight;
             xWeightSum += (int64_t)weight * x;

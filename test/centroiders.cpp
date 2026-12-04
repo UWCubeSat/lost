@@ -519,7 +519,7 @@ TEST_CASE("Windowed CoG calls two stars ambiguous exactly when their bounding bo
 
 TEST_CASE("Windowed CoG outlier rule uses the median offset, both axes, and needs three matches", "[centroid]") {
     const int w = 256, h = 64;
-    // star i is a 3x3 block centered at (20.5 + 30 i, 32.5); its prediction is that minus the offset
+    // star i is a 3x3 block centered at (20.5 + 30 i, 32.5), and its prediction is that minus the offset
     auto run = [&](const std::vector<Vec2> &offsets, int gateRadius, decimal outlierRadius) {
         Image image(w * h, 10);
         std::vector<Vec2> predictions;
@@ -538,7 +538,7 @@ TEST_CASE("Windowed CoG outlier rule uses the median offset, both axes, and need
     CHECK(run({{0, 0}, {DECIMAL(4.0), 0}, {0, 0}}, 5, 3) == std::vector<int>{0, 2});
     // one far outlier does not drag the reference: the mean offset is 1.75 px from the three good ones
     CHECK(run({{0, 0}, {0, 0}, {0, 0}, {DECIMAL(7.0), 0}}, 8, DECIMAL(1.5)) == std::vector<int>{0, 1, 2});
-    // offsets 1.5 px either side of the median are within 2 px of it; an outlier in y only is dropped
+    // offsets 1.5 px either side of the median are within 2 px of it. An outlier in y only is dropped
     CHECK(run({{DECIMAL(-1.5), 0}, {DECIMAL(1.5), 0}, {0, 0}, {DECIMAL(1.5), 0}, {DECIMAL(-1.5), 0}, {0, DECIMAL(5.0)}}, 6, 2)
           == std::vector<int>{0, 1, 2, 3, 4});
     // the reference is the (upper) median, not whichever offset happens to come first

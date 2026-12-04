@@ -60,10 +60,10 @@ class IterativeWeightedCenterOfGravityAlgorithm : public CentroidAlgorithm {
  * prediction, or whose bounding box overlaps another match's. With three or more stars left,
  * also drops any whose offset is more than outlierRadius from the median offset.
  *
- * Memory (not measured on the flight computer): one byte per window pixel, where the window is
- * 2 * (gateRadius + maxStarRadius) + 1 pixels square or the image if smaller; up to 8 bytes per
- * pixel of the largest star; a few hundred bytes per prediction. Every pair of matches is
- * compared. Keep the radii and the number of predictions small.
+ * Memory, not measured on the flight computer: one byte per window pixel, up to 8 bytes per
+ * pixel of the largest star, and a few hundred bytes per prediction. The window is
+ * 2 * (gateRadius + maxStarRadius) + 1 pixels square, or the image if smaller. Every pair of
+ * matches is compared, so keep the radii and the number of predictions small.
  */
 class WindowedCenterOfGravity {
 public:
@@ -71,14 +71,14 @@ public:
      * @param gateRadius Largest expected distance between a star and its prediction, in pixels.
      * @param maxStarRadius Largest expected star radius, in pixels. Pads the window past the gate.
      * @param outlierRadius Largest distance of a match's offset from the median offset, in pixels.
-     * Negative or NaN: Go finds nothing.
+     * Go finds nothing if it is negative or NaN.
      */
     WindowedCenterOfGravity(int gateRadius, int maxStarRadius, decimal outlierRadius)
         : gateRadius(gateRadius), maxStarRadius(maxStarRadius), outlierRadius(outlierRadius) { };
 
     /// Largest gateRadius and maxStarRadius, in pixels. Outside 0..kMaxRadius, Go finds nothing.
     static const int kMaxRadius = 1024;
-    /// Largest image width and height, in pixels. Larger: Go finds nothing.
+    /// Largest image width and height, in pixels. Go finds nothing in a larger image.
     /// Up to this size a float holds pixel centers exactly, to 1/128 pixel.
     static const int kMaxImageSide = 1 << 16;
 
