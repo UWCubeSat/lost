@@ -19,6 +19,12 @@ decimal AngleBetween(const Quaternion &a, const Quaternion &b) {
     return QuaternionToRotationVector(a * b.Conjugate()).Magnitude();
 }
 
+/// Whether two quaternions are the same numbers. For "nothing changed" checks: the angle between
+/// a quaternion and itself need not come out as exactly zero where products are fused (macOS).
+bool SameQuaternion(const Quaternion &a, const Quaternion &b) {
+    return a.real == b.real && a.i == b.i && a.j == b.j && a.k == b.k;
+}
+
 decimal NormSq(const Quaternion &q) {
     return q.real * q.real + q.i * q.i + q.j * q.j + q.k * q.k;
 }
@@ -178,12 +184,12 @@ TEST_CASE("EKF rejects a measurement that contradicts the prediction, leaving it
 
     const Quaternion farOff = RotationVectorToQuaternion(Vec3(0, 600 * kArcsec, 0)) * start;
     CHECK_FALSE(ekf.Update(farOff, DECIMAL(16.27)));
-    CHECK(AngleBetween(ekf.AttitudeQuaternion(), before) == 0);
+    CHECK(SameQuaternion(ekf.AttitudeQuaternion(), before));
 
     // not attitudes at all
     CHECK_FALSE(ekf.Update(Quaternion(0, 0, 0, 0), DECIMAL(16.27)));
     CHECK_FALSE(ekf.Update(Quaternion(std::numeric_limits<decimal>::quiet_NaN(), 0, 0, 0), DECIMAL(16.27)));
-    CHECK(AngleBetween(ekf.AttitudeQuaternion(), before) == 0);
+    CHECK(SameQuaternion(ekf.AttitudeQuaternion(), before));
 
     // q and -q are the same attitude
     const Quaternion close = RotationVectorToQuaternion(Vec3(0, 2 * kArcsec, 0)) * start;
@@ -229,7 +235,7 @@ TEST_CASE("EKF refuses inputs that would corrupt its state", "[kalman]") {
     CHECK_FALSE(ekf.Update(before, nan));
 
     // none of that changed anything
-    CHECK(AngleBetween(ekf.AttitudeQuaternion(), before) == 0);
+    CHECK(SameQuaternion(ekf.AttitudeQuaternion(), before));
     CHECK((ekf.Rate() - rate).Magnitude() == 0);
     CHECK(ekf.Covariance() == covarianceBefore);
 
@@ -275,7 +281,7 @@ TEST_CASE("EKF does nothing until Reset succeeds", "[kalman]") {
     CHECK_FALSE(ekf.Reset(Quaternion(2, 0, 0, 0), Vec3(0, 0, 0), DECIMAL(0.1)));
     CHECK_FALSE(ekf.Predict(DECIMAL(0.1)));
     CHECK_FALSE(ekf.Update(Quaternion(1, 0, 0, 0), DECIMAL(16.27)));
-    CHECK(AngleBetween(ekf.AttitudeQuaternion(), Quaternion(1, 0, 0, 0)) == 0);
+    CHECK(SameQuaternion(ekf.AttitudeQuaternion(), Quaternion(1, 0, 0, 0)));
     CHECK(ekf.Rate().Magnitude() == 0);
     CHECK(ekf.Covariance() == AttitudeEKF::Mat6{});
 
@@ -609,7 +615,7 @@ TEST_CASE("EKF gate sits at the stated Mahalanobis distance on each axis", "[kal
         const bool accepted = ekf.Update(RotationVectorToQuaternion(offset) * start, gate);
         if (!accepted) {
             // a rejected measurement changes nothing at all
-            CHECK(AngleBetween(ekf.AttitudeQuaternion(), attitudeBefore) == 0);
+            CHECK(SameQuaternion(ekf.AttitudeQuaternion(), attitudeBefore));
             CHECK(ekf.Rate().Magnitude() == 0);
             CHECK(ekf.Covariance() == covarianceBefore);
         }
@@ -1135,7 +1141,7 @@ TEST_CASE("EKF never commits a covariance that is not positive definite", "[kalm
             } else {
                 // refused: nothing changed
                 CHECK(ekf.Covariance() == before);
-                CHECK(AngleBetween(ekf.AttitudeQuaternion(), identity) == 0);
+                CHECK(SameQuaternion(ekf.AttitudeQuaternion(), identity));
                 // a shorter step still works, and so does starting again
                 CHECK(ekf.Predict(DECIMAL(1.0)));
                 CHECK(ekf.Reset(identity, Vec3(0, 0, 0), DECIMAL(0.1)));
@@ -1160,7 +1166,7 @@ TEST_CASE("EKF never commits a covariance that is not positive definite", "[kalm
             CHECK(IsPositiveDefinite(ekf.Covariance(), 0));
         } else {
             CHECK(ekf.Covariance() == before);
-            CHECK(AngleBetween(ekf.AttitudeQuaternion(), attitudeBefore) == 0);
+            CHECK(SameQuaternion(ekf.AttitudeQuaternion(), attitudeBefore));
             CHECK((ekf.Rate() - rate).Magnitude() == 0);
         }
     }
