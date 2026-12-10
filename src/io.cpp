@@ -622,11 +622,14 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
             de = 1;
         }
         if (obstructRandomBrightness) {
-            decimal magnitude = magnitudeDistribution(*rng);
-            catalogWithFalse.push_back(CatalogStar(ra, de, magnitude, -2)); //name -2 means obstruction
+            std::uniform_real_distribution<decimal> obsBrightnessDistribution(
+            obstructBrightness * DECIMAL(0), obstructBrightness);
+
+            decimal obsb = obsBrightnessDistribution(*rng);
+            catalogWithFalse.push_back(CatalogStar(ra, de, 1 / obsb, -2)); //name -2 means obstruction
         } else {
             // fixed large magnitude for obstruction
-            catalogWithFalse.push_back(CatalogStar(ra, de, 1/obstructBrightness, -2)); //name -2 means obstruction
+            catalogWithFalse.push_back(CatalogStar(ra, de, 1 / obstructBrightness, -2)); //name -2 means obstruction
         }
     }
 
