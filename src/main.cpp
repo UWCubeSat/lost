@@ -481,6 +481,38 @@ static void AddImageGenerationOptions(CLI::App* cmd, PipelineOptions& opts, CLI:
                   "If set, uses the current timestamp as a random seed. "
                   "--generate-seed is ignored if time based seed is set.")
         ->group(group);
+    cmd->add_option("--generate-obstruct",
+                    opts.generateO,
+                    "Number of bright obstructions to generate. Defaults to 0.")
+        ->check(CLI::NonNegativeNumber)
+        ->group(group);
+
+    cmd->add_option("--generate-obstruct-size,--generate-obstructSize",
+                    opts.generateO_size,
+                    "Obstruction Gaussian spread multiplier. Defaults to 1.")
+        ->check(CLI::PositiveNumber)
+        ->group(group);
+
+    cmd->add_flag("--generate-obstruct-random-size,--generate-obstructRandomSize",
+                    opts.generateO_randomSize,
+                    "Randomize obstruction size boolean.")
+        ->group(group);
+
+    cmd->add_option("--generate-obstruct-brightness,--generate-obstructBrightness",
+                    opts.generateO_brightness,
+                    "Obstruction brightness parameter. Defaults to 1.")
+        ->check(CLI::PositiveNumber)
+        ->group(group);
+
+    cmd->add_flag("--generate-obstruct-random-brightness,--generate-obstructRandomBrightness",
+                opts.generateO_randomBrightness,
+                "Randomize obstruction brightness.")
+        ->group(group);
+
+    cmd->add_flag("--generate-obstruct-in-frame,--generate-obstructInFrame",
+                opts.generateO_inFrame,
+                "Gurantees all obstructions are in frame of the image (at least any part of their radius)")
+        ->group(group);
 }
 
 static void AddComparatorOptions(CLI::App* cmd, PipelineOptions& opts) {
