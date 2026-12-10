@@ -667,13 +667,12 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
             continue;
         }
         // Make sure the star is in frame, customly wrote this check to allow partial star in frame to render
-        // Obstruction part 3.2: Allowing render of star as long as part of it is in camera, including large obstruction partially in camera 
+        // Obstruction part 3.2: Allowing render of star as long as part of it is in camera, including large obstruction partially in camera
         // OR an obstruction that is guranteed to be in frame
         if (((camCoords.x + radius >= 0 && camCoords.x - radius < camera.XResolution()) && (camCoords.y + radius >= 0 && camCoords.y - radius < camera.YResolution())) || (catalogStar.name == -2 && obstructInFrame)) {
             Vec3 futureSpatial = futureAttitude.Rotate(catalogWithFalse[i].spatial);
-            // 
             Vec2 delta;
-            if (!(catalogStar.name == -2 && obstructInFrame)){
+            if (!(catalogStar.name == -2 && obstructInFrame)) {
                 delta = camera.SpatialToCamera(futureSpatial) - camCoords;
             } else {
                 delta = {0, 0};
