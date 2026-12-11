@@ -22,6 +22,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <cmath>
 
 #include "attitude-estimators.hpp"
 #include "attitude-utils.hpp"
@@ -550,7 +551,14 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
                                                decimal falseStarMinMagnitude,
                                                decimal falseStarMaxMagnitude,
                                                decimal cutoffMag,
-                                               decimal perturbationStddev)
+                                               decimal perturbationStddev,
+                                               //obstruction
+                                               decimal obstructSize, // Starting changes about obstruction
+                                               bool obstructRandomSize,
+                                               decimal obstructBrightness,
+                                               bool obstructRandomBrightness,
+                                               int obstruct,
+                                               bool obstructInFrame)
     : camera(camera), attitude(attitude), catalog(catalog), centroidsOnly(centroidsOnly) {
 
     assert(falseStarMaxMagnitude <= falseStarMinMagnitude);
@@ -574,6 +582,10 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
     // attitude 1 time unit after middle of exposure
     Quaternion futureAttitude = motionBlurDirectionQ*currentAttitude;
     std::vector<GeneratedStar> generatedStars;
+    // Obstruction part 1: vector of obstructions, and initialize new spread
+    std::vector<GeneratedStar> generatedObs;
+    decimal obsSpreadStdDev = starSpreadStdDev * obstructSize;
+    int tester = 0;
 
     // a star with 1 photon has peak density 1/(2pi sigma^2), because 2d gaussian formula. Then just
     // multiply up proportionally!
@@ -593,36 +605,122 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
         catalogWithFalse.push_back(CatalogStar(ra, de, magnitude, -1));
     }
 
+    // Obstruction part 2: Toss the obstructions in catalogWithFalse for now, named -2
+    if (obstruct > 0 && !obstructRandomBrightness &&
+        (!std::isfinite(obstructBrightness) || obstructBrightness <= 0)) {
+        std::cerr << "Invalid obstruction brightness." << std::endl;
+        exit(1);
+    }
+    for (int i = 0; i < obstruct; i++) {
+        // Edit here if you ever want set vector of obstructions
+        // Same as the false stars generation, ra de are attitude
+        decimal ra = uniformDistribution(*rng) * 2*DECIMAL_M_PI;
+        decimal de = DECIMAL_ASIN(uniformDistribution(*rng)*2 - 1);
+        if (obstructInFrame) {
+            // Don't matter since we are randomizing base on camera, experimental (help)
+            ra = 1;
+            de = 1;
+        }
+        if (obstructRandomBrightness) {
+            std::uniform_real_distribution<decimal> obsBrightnessDistribution(
+            obstructBrightness * DECIMAL(0), obstructBrightness);
+
+            decimal obsb = obsBrightnessDistribution(*rng);
+            catalogWithFalse.push_back(CatalogStar(ra, de, 1 / obsb, -2)); //name -2 means obstruction
+        } else {
+            // fixed large magnitude for obstruction
+            catalogWithFalse.push_back(CatalogStar(ra, de, 1 / obstructBrightness, -2)); //name -2 means obstruction
+        }
+    }
+
     for (int i = 0; i < (int)catalogWithFalse.size(); i++) {
         bool isTrueStar = i < (int)catalog.size();
-
         const CatalogStar &catalogStar = catalogWithFalse[i];
         Vec3 rotated = attitude.Rotate(catalogWithFalse[i].spatial);
-        if (rotated.x <= 0) {
+        // Obstruction part 3.01: Since we give guranteed in frame obstruction assigned random postion later,
+        // we dont mind it being behind camera, so we skip the check for in frame obstruction here
+        Vec2 camCoords;
+        if (!(catalogStar.name == -2 && obstructInFrame)) {
+            if (rotated.x <= 0) {
+                continue;
+            }
+            camCoords = camera.SpatialToCamera(rotated);
+        } else {
+            camCoords = {1,1}; // placeholder, will be randomized later
+        }
+        // radiant intensity, in photons per time unit per pixel, at the center of the star.
+        decimal peakBrightnessPerTime = zeroMagPeakPhotonDensity * MagToBrightness(catalogStar.magnitude);
+        decimal interestingThreshold = DECIMAL(0.05); // we don't need to check pixels that are expected to
+                                               // receive this many photons or fewer.
+        // inverse of the function defining the Gaussian distribution: Find out how far from the
+        // mean we'll have to go until the number of photons is less than interestingThreshold
+        if (peakBrightnessPerTime * exposureTime < interestingThreshold) {
+            continue;  // prevent NaN in DECIMAL_SQRT
+        }
+        decimal radius = DECIMAL_CEIL(DECIMAL_SQRT(-DECIMAL_LOG(interestingThreshold/peakBrightnessPerTime/exposureTime)*2*DECIMAL_M_PI*starSpreadStdDev*starSpreadStdDev));
+        // Obstruction part 3.1: Modified radius
+        if (catalogStar.name == -2) {
+            radius = DECIMAL_CEIL(DECIMAL_SQRT(-DECIMAL_LOG(interestingThreshold/peakBrightnessPerTime/exposureTime)*2*DECIMAL_M_PI*obsSpreadStdDev*obsSpreadStdDev));
+        }
+        // prevent inf radius
+        if (!std::isfinite(radius)) {
             continue;
         }
-        Vec2 camCoords = camera.SpatialToCamera(rotated);
-
-        if (camera.InSensor(camCoords)) {
+        // Make sure the star is in frame, customly wrote this check to allow partial star in frame to render
+        // Obstruction part 3.2: Allowing render of star as long as part of it is in camera, including large obstruction partially in camera
+        // OR an obstruction that is guranteed to be in frame
+        if (((camCoords.x + radius >= 0 && camCoords.x - radius < camera.XResolution()) && (camCoords.y + radius >= 0 && camCoords.y - radius < camera.YResolution())) || (catalogStar.name == -2 && obstructInFrame)) {
             Vec3 futureSpatial = futureAttitude.Rotate(catalogWithFalse[i].spatial);
-            Vec2 delta = camera.SpatialToCamera(futureSpatial) - camCoords;
+            Vec2 delta;
+            if (!(catalogStar.name == -2 && obstructInFrame)) {
+                delta = camera.SpatialToCamera(futureSpatial) - camCoords;
+            } else {
+                delta = {0, 0};
+            }
             if (!motionBlurEnabled) {
                 delta = {0, 0}; // avoid decimaling point funny business
             }
-            // radiant intensity, in photons per time unit per pixel, at the center of the star.
-            decimal peakBrightnessPerTime = zeroMagPeakPhotonDensity * MagToBrightness(catalogStar.magnitude);
-            decimal interestingThreshold = DECIMAL(0.05); // we don't need to check pixels that are expected to
-                                               // receive this many photons or fewer.
-            // inverse of the function defining the Gaussian distribution: Find out how far from the
-            // mean we'll have to go until the number of photons is less than interestingThreshold
-            decimal radius = DECIMAL_CEIL(DECIMAL_SQRT(-DECIMAL_LOG(interestingThreshold/peakBrightnessPerTime/exposureTime)*2*DECIMAL_M_PI*starSpreadStdDev*starSpreadStdDev));
-            Star star = Star(camCoords.x, camCoords.y,
+            // // radiant intensity, in photons per time unit per pixel, at the center of the star.
+            // decimal peakBrightnessPerTime = zeroMagPeakPhotonDensity * MagToBrightness(catalogStar.magnitude);
+            // decimal interestingThreshold = DECIMAL(0.05); // we don't need to check pixels that are expected to
+            //                                    // receive this many photons or fewer.
+            // // inverse of the function defining the Gaussian distribution: Find out how far from the
+            // // mean we'll have to go until the number of photons is less than interestingThreshold
+            // decimal radius = DECIMAL_CEIL(DECIMAL_SQRT(-DECIMAL_LOG(interestingThreshold/peakBrightnessPerTime/exposureTime)*2*DECIMAL_M_PI*starSpreadStdDev*starSpreadStdDev));
+            // Obstruction part 3.3: let the obstruction enter the generatedObs
+            Star star;
+            if (catalogStar.name == -2) {
+                if (!obstructInFrame) {
+                    // generating obstruction in random position in the sky, so same generation method as false stars
+                    star = Star(camCoords.x, camCoords.y, radius, radius, -catalogStar.magnitude);
+                } else {
+                    // in frame obstruction generation
+                    // ifx and ify spread from -radius to camera resolution + radius,
+                    // so obstruct could be anywhere as long as part of it is in frame
+                    // double ifx = uniformDistribution(*rng)*(camera.XResolution() + 2*radius/2) - radius/2;
+                    // double ify = uniformDistribution(*rng)*(camera.YResolution() + 2*radius/2) - radius/2;
+                    decimal ifx = static_cast<decimal>(uniformDistribution(*rng)*(camera.XResolution()));
+                    decimal ify = static_cast<decimal>(uniformDistribution(*rng)*(camera.YResolution()));
+                    std::cout << "Generating obstruction in frame at position (" << ifx << ", " << ify << ") with radius " << radius << std::endl;
+                    std::cout << tester << std::endl;
+                    tester++;
+                    star = Star(ifx, ify, radius, radius, -catalogStar.magnitude);
+                    // if (obstructRandomSize) {
+                    //     int i = uniformDistribution(*rng);
+                    //     star.radiusX = i*radius;
+                    //     star.radiusY = i*radius;
+                    // }
+                }
+                generatedObs.push_back(GeneratedStar(star, peakBrightnessPerTime, delta));
+            } else {
+                star = Star(camCoords.x, camCoords.y,
                              radius, radius,
                              // important to invert magnitude here, so that centroid magnitude becomes larger for brighter stars.
                              // It's possible to make it so that the magnitude is always positive too, but allowing weirder magnitudes helps keep star-id algos honest about their assumptions on magnitude.
                              // we don't use its magnitude anywhere else in generation; peakBrightness was already calculated.
                              -catalogStar.magnitude);
-            generatedStars.push_back(GeneratedStar(star, peakBrightnessPerTime, delta));
+                generatedStars.push_back(GeneratedStar(star, peakBrightnessPerTime, delta));
+            }
 
             // Now add the star to the input and expected lists.
             // We do actually want to add false stars as well, because:
@@ -716,6 +814,67 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
         }
     }
 
+    // Obstruction part 4: rerun the render for the generated obstructs, most copy and past since line 650
+    for (const GeneratedStar &star : generatedObs) {
+        // Obstruction part 4.1: a very simple random size modifier
+        decimal robsSpreadStdDev = obsSpreadStdDev;
+        if (obstructRandomSize) {
+            // reset each time to a new random size
+            robsSpreadStdDev = uniformDistribution(*rng)*robsSpreadStdDev;
+            // make sure no div by zero or smth
+            robsSpreadStdDev = std::max(robsSpreadStdDev, DECIMAL(0.00001));
+        }
+        // delta will be exactly (0,0) when motion blur disabled
+        Vec2 earliestPosition = star.position - star.delta*(exposureTime/DECIMAL(2.0) + readoutTime/DECIMAL(2.0));
+        Vec2 latestPosition = star.position + star.delta*(exposureTime/DECIMAL(2.0) + readoutTime/DECIMAL(2.0));
+        int xMin = std::max(0, (int)std::min(earliestPosition.x - star.radiusX, latestPosition.x - star.radiusX));
+        int xMax = std::min(image.width-1, (int)std::max(earliestPosition.x + star.radiusX, latestPosition.x + star.radiusX));
+        int yMin = std::max(0, (int)std::min(earliestPosition.y - star.radiusX, latestPosition.y - star.radiusX));
+        int yMax = std::min(image.height-1, (int)std::max(earliestPosition.y + star.radiusX, latestPosition.y + star.radiusX));
+
+        // peak brightness is measured in photons per time unit per pixel, so if oversampling, we
+        // need to convert units to photons per time unit per sample
+        decimal oversamplingBrightnessFactor = oversamplingPerAxis*oversamplingPerAxis;
+
+        // the star.x and star.y refer to the pixel whose top left corner the star should appear at
+        // (and fractional amounts are relative to the corner). When we color a pixel, we ideally
+        // would integrate the intensity of the star over that pixel, but we can make do by sampling
+        // the intensity of the star at the /center/ of the pixel, ie, star.x+.5 and star.y+.5
+        for (int xPixel = xMin; xPixel <= xMax; xPixel++) {
+            for (int yPixel = yMin; yPixel <= yMax; yPixel++) {
+                // offset of beginning & end of readout compared to beginning & end of readout for
+                // center row
+                decimal readoutOffset = readoutTime * (yPixel - image.height/DECIMAL(2.0)) / image.height;
+                decimal tStart = -exposureTime/DECIMAL(2.0) + readoutOffset;
+                decimal tEnd = exposureTime/DECIMAL(2.0) + readoutOffset;
+
+                // loop through all samples in the current pixel
+                for (int xSample = 0; xSample < oversamplingPerAxis; xSample++) {
+                    for (int ySample = 0; ySample < oversamplingPerAxis; ySample++) {
+                        decimal x = xPixel + (xSample+DECIMAL(0.5))/oversamplingPerAxis;
+                        decimal y = yPixel + (ySample+DECIMAL(0.5))/oversamplingPerAxis;
+
+                        decimal curPhotons;
+                        // Obstruction part 4.2: Skip motion blur, next obstruction patch can include blur handling
+                        if (motionBlurEnabled && star.delta.MagnitudeSq() > DECIMAL(0.0)) {
+                            curPhotons =
+                                (MotionBlurredPixelBrightness({x, y}, star, tEnd, robsSpreadStdDev)
+                                 - MotionBlurredPixelBrightness({x, y}, star, tStart, robsSpreadStdDev))
+                                / oversamplingBrightnessFactor;
+                        } else {
+                            curPhotons = StaticPixelBrightness({x, y}, star, exposureTime, robsSpreadStdDev)
+                                / oversamplingBrightnessFactor;
+                        }
+
+                        assert(DECIMAL(0.0) <= curPhotons);
+
+                        photonsBuffer[xPixel + yPixel*image.width] += curPhotons;
+                    }
+                }
+            }
+        }
+    }
+
     std::normal_distribution<decimal> standardNormalDist(DECIMAL(0.0), DECIMAL(1.0));
 
     // convert from photon counts to observed pixel brightnesses, applying noise and such.
@@ -786,11 +945,11 @@ static Attitude RandomAttitude(std::default_random_engine* pReng) {
 PipelineInputList GetGeneratedPipelineInput(const PipelineOptions &values) {
     // TODO: prompt for attitude, imagewidth, etc and then construct a GeneratedPipelineInput
 
-    int seed;
+    uint64_t seed;
 
     // time based seed if option specified
     if (values.timeSeed) {
-        seed = time(0);
+        seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
     } else {
         seed = values.generateSeed;
     }
@@ -842,7 +1001,13 @@ PipelineInputList GetGeneratedPipelineInput(const PipelineOptions &values) {
                 values.generateFalseMinMag,
                 values.generateFalseMaxMag,
                 values.generateCutoffMag,
-                values.generatePerturbationStddev);
+                values.generatePerturbationStddev,
+                values.generateO_size,
+                values.generateO_randomSize,
+                values.generateO_brightness,
+                values.generateO_randomBrightness,
+                values.generateO,
+                values.generateO_inFrame);
 
             result.push_back(std::unique_ptr<PipelineInput>(curr));
 

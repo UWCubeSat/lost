@@ -142,6 +142,12 @@ public:
     decimal generateCutoffMag = 6.0;
     int generateSeed = 394859;
     bool timeSeed = false;
+    int generateO = 0;  // Start of Bright obstructions
+    decimal generateO_size = 1;
+    bool generateO_randomSize = false;
+    decimal generateO_brightness = 1;
+    bool generateO_randomBrightness = false;
+    bool generateO_inFrame = false;  // End of Bright obstructions
 };
 
 /**
@@ -183,7 +189,6 @@ public:
 class GeneratedPipelineInput : public PipelineInput {
 public:
     GeneratedPipelineInput(const Catalog &, Attitude, Camera, std::default_random_engine *,
-
                            bool centroidsOnly,
                            decimal observedReferenceBrightness, decimal starSpreadStdDev,
                            decimal sensitivity, decimal darkCurrent, decimal readNoiseStdDev,
@@ -191,8 +196,11 @@ public:
                            bool shotNoise, int oversampling,
                            int numFalseStars, decimal falseMinMagnitude, decimal falseMaxMagnitude,
                            decimal cutoffMag,
-                           decimal perturbationStddev);
-
+                           decimal perturbationStddev,
+                           decimal obstructSize, bool obstructRandomSize,
+                           decimal obstructBrightness, bool obstructRandomBrightness,
+                           int obstruct,
+                           bool obstructInFrame);
 
     const Image *InputImage() const override { return centroidsOnly ? nullptr : &image; };
     const Stars *InputStars() const override { return &inputStars; };
