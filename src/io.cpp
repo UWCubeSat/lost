@@ -699,8 +699,8 @@ GeneratedPipelineInput::GeneratedPipelineInput(const Catalog &catalog,
                     // so obstruct could be anywhere as long as part of it is in frame
                     // double ifx = uniformDistribution(*rng)*(camera.XResolution() + 2*radius/2) - radius/2;
                     // double ify = uniformDistribution(*rng)*(camera.YResolution() + 2*radius/2) - radius/2;
-                    double ifx = uniformDistribution(*rng)*(camera.XResolution());
-                    double ify = uniformDistribution(*rng)*(camera.YResolution());
+                    double ifx = static_cast<decimal>(uniformDistribution(*rng)*(camera.XResolution()));
+                    double ify = static_cast<decimal>(uniformDistribution(*rng)*(camera.YResolution()));
                     std::cout << "Generating obstruction in frame at position (" << ifx << ", " << ify << ") with radius " << radius << std::endl;
                     std::cout << tester << std::endl;
                     tester++;
