@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstring>
+#include <vector>
 
 #include <catch.hpp>
 
@@ -114,4 +115,25 @@ TEST_CASE("CoG: all dark image", "[centroid]") {
     Stars stars = algo.Go(image, w, h);
 
     CHECK(stars.empty());
+}
+
+TEST_CASE("IWCoG: very large blob does not overflow the stack", "[centroid]") {
+    // A 350x350 saturated square is ~3% of the image: big enough to overflow a recursive flood fill,
+    // small enough that mean + 5 * stddev stays below 255 so the blob is still detected
+    const int w = 2048, h = 2048;
+    const int side = 350;
+    std::vector<unsigned char> image(w * h, 0);
+    const int x0 = (w - side) / 2, y0 = (h - side) / 2;
+    for (int y = y0; y < y0 + side; y++) {
+        for (int x = x0; x < x0 + side; x++) {
+            image[y * w + x] = 255;
+        }
+    }
+
+    IterativeWeightedCenterOfGravityAlgorithm algo;
+    Stars stars = algo.Go(image.data(), w, h);
+
+    REQUIRE(stars.size() == 1);
+    CHECK(stars[0].position.x == Approx(x0 + side / 2.0).margin(0.5));
+    CHECK(stars[0].position.y == Approx(y0 + side / 2.0).margin(0.5));
 }

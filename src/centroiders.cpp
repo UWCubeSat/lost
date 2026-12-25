@@ -249,8 +249,17 @@ struct IWCoGParams {
     std::unordered_set<int> checkedIndices;
 };
 
-void IWCoGHelper(IWCoGParams *p, long i, unsigned char *image, int imageWidth, int imageHeight, std::vector<int> *starIndices) {
-    if (i >= 0 && i < imageWidth * imageHeight && image[i] >= p->cutoff && p->checkedIndices.count(i) == 0) {
+// Flood fills the star containing pixel start. Uses an explicit stack instead of recursion, so a large
+// bright region (e.g. an obstruction) can't overflow the call stack.
+void IWCoGHelper(IWCoGParams *p, long start, unsigned char *image, int imageWidth, int imageHeight,
+                 std::vector<int> *starIndices) {
+    std::vector<long> stack = {start};
+    while (!stack.empty()) {
+        long i = stack.back();
+        stack.pop_back();
+        if (i < 0 || i >= (long)imageWidth * imageHeight || image[i] < p->cutoff || p->checkedIndices.count(i) != 0) {
+            continue;
+        }
         //check if pixel is on the edge of the image, if it is, we dont want to centroid this star
         if (i % imageWidth == 0 || i % imageWidth == imageWidth - 1 || i / imageWidth == 0 || i / imageWidth == imageHeight - 1) {
             p->isValid = false;
@@ -271,14 +280,16 @@ void IWCoGHelper(IWCoGParams *p, long i, unsigned char *image, int imageWidth, i
         } else if (i / imageWidth < p->yMin) {
             p->yMin = i / imageWidth;
         }
-        if (i % imageWidth != imageWidth - 1) {
-            IWCoGHelper(p, i + 1, image, imageWidth, imageHeight, starIndices);
-        }
+        // Pushed in reverse so pixels are visited in the same order as the old recursive version, which keeps
+        // the same initial guess (first brightest pixel found) and therefore the same results
+        stack.push_back(i - imageWidth);
+        stack.push_back(i + imageWidth);
         if (i % imageWidth != 0) {
-            IWCoGHelper(p, i - 1, image, imageWidth, imageHeight, starIndices);
+            stack.push_back(i - 1);
         }
-        IWCoGHelper(p, i + imageWidth, image, imageWidth, imageHeight, starIndices);
-        IWCoGHelper(p, i - imageWidth, image, imageWidth, imageHeight, starIndices);
+        if (i % imageWidth != imageWidth - 1) {
+            stack.push_back(i + 1);
+        }
     }
 }
 
