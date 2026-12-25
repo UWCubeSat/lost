@@ -17,5 +17,5 @@ var searchData=
   ['isknown_14',['IsKnown',['../classlost_1_1Attitude.html#afb6f3d23d6884b94a43028f97cac92d5',1,'lost::Attitude']]],
   ['isunit_15',['IsUnit',['../classlost_1_1Quaternion.html#ac591d4b58b2890bd7f4bb0a331418001',1,'lost::Quaternion']]],
   ['iterativeweightedcenterofgravityalgorithm_16',['IterativeWeightedCenterOfGravityAlgorithm',['../classlost_1_1IterativeWeightedCenterOfGravityAlgorithm.html#acb0e63042d1bd77c6c2879315b3ee51c',1,'lost::IterativeWeightedCenterOfGravityAlgorithm']]],
-  ['iwcoghelper_17',['IWCoGHelper',['../namespacelost.html#a789d628bbeab011d5552a6dc551b77a2',1,'lost']]]
+  ['iwcoghelper_17',['IWCoGHelper',['../namespacelost.html#a3da5dddd57655c938461fbac05f22851',1,'lost']]]
 ];

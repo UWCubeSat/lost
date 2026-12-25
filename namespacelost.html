@@ -256,7 +256,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a1c383b038ea9376eacf4858247d765be" id="r_a1c383b038ea9376eacf4858247d765be"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1c383b038ea9376eacf4858247d765be">OtsusThreshold</a> (unsigned char *image, int imageWidth, int imageHeight)</td></tr>
 <tr class="memitem:ad1dbff4deef51811c744f6316281c9c9" id="r_ad1dbff4deef51811c744f6316281c9c9"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad1dbff4deef51811c744f6316281c9c9">BasicThreshold</a> (unsigned char *image, int imageWidth, int imageHeight, std::vector&lt; unsigned char &gt; *rowMax=nullptr)</td></tr>
 <tr class="memitem:a068335db3743725616bcbe93c66b3b82" id="r_a068335db3743725616bcbe93c66b3b82"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a068335db3743725616bcbe93c66b3b82">BasicThresholdOnePass</a> (unsigned char *image, int imageWidth, int imageHeight, std::vector&lt; unsigned char &gt; *rowMax=nullptr)</td></tr>
-<tr class="memitem:a789d628bbeab011d5552a6dc551b77a2" id="r_a789d628bbeab011d5552a6dc551b77a2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a789d628bbeab011d5552a6dc551b77a2">IWCoGHelper</a> (<a class="el" href="structlost_1_1IWCoGParams.html">IWCoGParams</a> *p, long i, unsigned char *image, int imageWidth, int imageHeight, std::vector&lt; int &gt; *starIndices)</td></tr>
+<tr class="memitem:a3da5dddd57655c938461fbac05f22851" id="r_a3da5dddd57655c938461fbac05f22851"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3da5dddd57655c938461fbac05f22851">IWCoGHelper</a> (<a class="el" href="structlost_1_1IWCoGParams.html">IWCoGParams</a> *p, long start, unsigned char *image, int imageWidth, int imageHeight, std::vector&lt; int &gt; *starIndices)</td></tr>
 <tr class="memitem:a9a6ccd2f576c452a68db8152dc2edb24" id="r_a9a6ccd2f576c452a68db8152dc2edb24"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9a6ccd2f576c452a68db8152dc2edb24">isFlagSet</a> (uint32_t dbFlags, uint32_t flag)</td></tr>
 <tr class="memitem:a68f14b0d645721125203e669cde68358" id="r_a68f14b0d645721125203e669cde68358"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a68f14b0d645721125203e669cde68358">CompareKVectorPairs</a> (const <a class="el" href="structlost_1_1KVectorPair.html">KVectorPair</a> &amp;p1, const <a class="el" href="structlost_1_1KVectorPair.html">KVectorPair</a> &amp;p2)</td></tr>
 <tr class="memitem:a0227319e45ff29d6f61b7e083d01e31f" id="r_a0227319e45ff29d6f61b7e083d01e31f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0227319e45ff29d6f61b7e083d01e31f">SerializeKVectorIndex</a> (<a class="el" href="classlost_1_1SerializeContext.html">SerializeContext</a> *ser, const std::vector&lt; <a class="el" href="decimal_8hpp.html#a0450d7258362349ee7654cefb54aaf57">decimal</a> &gt; &amp;values, <a class="el" href="decimal_8hpp.html#a0450d7258362349ee7654cefb54aaf57">decimal</a> min, <a class="el" href="decimal_8hpp.html#a0450d7258362349ee7654cefb54aaf57">decimal</a> max, long numBins)</td></tr>
@@ -2583,8 +2583,8 @@ Here is the caller graph for this function:</div>
 
 </div>
 </div>
-<a id="a789d628bbeab011d5552a6dc551b77a2" name="a789d628bbeab011d5552a6dc551b77a2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a789d628bbeab011d5552a6dc551b77a2">&#9670;&#160;</a></span>IWCoGHelper()</h2>
+<a id="a3da5dddd57655c938461fbac05f22851" name="a3da5dddd57655c938461fbac05f22851"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3da5dddd57655c938461fbac05f22851">&#9670;&#160;</a></span>IWCoGHelper()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2597,7 +2597,7 @@ Here is the caller graph for this function:</div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">long</td>          <td class="paramname"><span class="paramname"><em>i</em></span>, </td>
+          <td class="paramtype">long</td>          <td class="paramname"><span class="paramname"><em>start</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -2622,25 +2622,15 @@ Here is the caller graph for this function:</div>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="centroiders_8cpp_source.html#l00252">252</a> of file <a class="el" href="centroiders_8cpp_source.html">centroiders.cpp</a>.</p>
-<div class="dynheader">
-Here is the call graph for this function:</div>
-<div class="dyncontent">
-<div class="center"><img src="namespacelost_a789d628bbeab011d5552a6dc551b77a2_cgraph.png" border="0" usemap="#anamespacelost_a789d628bbeab011d5552a6dc551b77a2_cgraph" loading="lazy" alt=""/></div>
-<map name="anamespacelost_a789d628bbeab011d5552a6dc551b77a2_cgraph" id="anamespacelost_a789d628bbeab011d5552a6dc551b77a2_cgraph">
-<area shape="rect" title=" " alt="" coords="5,29,146,57"/>
-<area shape="poly" title=" " alt="" coords="50,28,47,20,50,11,60,5,76,3,92,5,103,14,97,14,90,10,75,8,61,10,54,14,52,20,56,29"/>
-</map>
-</div>
+<p class="definition">Definition at line <a class="el" href="centroiders_8cpp_source.html#l00254">254</a> of file <a class="el" href="centroiders_8cpp_source.html">centroiders.cpp</a>.</p>
 <div class="dynheader">
 Here is the caller graph for this function:</div>
 <div class="dyncontent">
-<div class="center"><img src="namespacelost_a789d628bbeab011d5552a6dc551b77a2_icgraph.png" border="0" usemap="#anamespacelost_a789d628bbeab011d5552a6dc551b77a2_icgraph" loading="lazy" alt=""/></div>
-<map name="anamespacelost_a789d628bbeab011d5552a6dc551b77a2_icgraph" id="anamespacelost_a789d628bbeab011d5552a6dc551b77a2_icgraph">
-<area shape="rect" title=" " alt="" coords="266,29,406,57"/>
-<area shape="poly" title=" " alt="" coords="373,14,361,10,336,8,312,10,300,15,296,20,302,30,297,28,291,20,296,11,311,5,336,3,362,5,378,14"/>
-<area shape="rect" href="classlost_1_1IterativeWeightedCenterOfGravityAlgorithm.html#a79ba0874a9ad042d8c1df1fb4a56cbe6" title="Actually perform the centroid detection." alt="" coords="5,21,218,66"/>
-<area shape="poly" title=" " alt="" coords="248,43,218,46,218,41,253,43"/>
+<div class="center"><img src="namespacelost_a3da5dddd57655c938461fbac05f22851_icgraph.png" border="0" usemap="#anamespacelost_a3da5dddd57655c938461fbac05f22851_icgraph" loading="lazy" alt=""/></div>
+<map name="anamespacelost_a3da5dddd57655c938461fbac05f22851_icgraph" id="anamespacelost_a3da5dddd57655c938461fbac05f22851_icgraph">
+<area shape="rect" title=" " alt="" coords="266,14,406,42"/>
+<area shape="rect" href="classlost_1_1IterativeWeightedCenterOfGravityAlgorithm.html#a79ba0874a9ad042d8c1df1fb4a56cbe6" title="Actually perform the centroid detection." alt="" coords="5,5,218,50"/>
+<area shape="poly" title=" " alt="" coords="248,28,218,30,218,25,253,28"/>
 </map>
 </div>
 

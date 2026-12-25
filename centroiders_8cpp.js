@@ -5,7 +5,7 @@ var centroiders_8cpp =
     [ "lost::BadThreshold", "namespacelost.html#a27ae3010999abecce396cebbdee8ef0d", null ],
     [ "lost::BasicThreshold", "namespacelost.html#ad1dbff4deef51811c744f6316281c9c9", null ],
     [ "lost::BasicThresholdOnePass", "namespacelost.html#a068335db3743725616bcbe93c66b3b82", null ],
-    [ "lost::IWCoGHelper", "namespacelost.html#a789d628bbeab011d5552a6dc551b77a2", null ],
+    [ "lost::IWCoGHelper", "namespacelost.html#a3da5dddd57655c938461fbac05f22851", null ],
     [ "lost::OtsusThreshold", "namespacelost.html#a1c383b038ea9376eacf4858247d765be", null ],
     [ "lost::iWCoGMinChange", "namespacelost.html#aad95264f15efbc0e15b439142007354c", null ]
 ];

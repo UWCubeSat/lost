@@ -28,7 +28,7 @@ var searchData=
   ['isunit_25',['IsUnit',['../classlost_1_1Quaternion.html#ac591d4b58b2890bd7f4bb0a331418001',1,'lost::Quaternion']]],
   ['isvalid_26',['isValid',['../structlost_1_1IWCoGParams.html#add92d3af1d8df7729ece6bacb53891f3',1,'lost::IWCoGParams']]],
   ['iterativeweightedcenterofgravityalgorithm_27',['IterativeWeightedCenterOfGravityAlgorithm',['../classlost_1_1IterativeWeightedCenterOfGravityAlgorithm.html',1,'lost::IterativeWeightedCenterOfGravityAlgorithm'],['../classlost_1_1IterativeWeightedCenterOfGravityAlgorithm.html#acb0e63042d1bd77c6c2879315b3ee51c',1,'lost::IterativeWeightedCenterOfGravityAlgorithm::IterativeWeightedCenterOfGravityAlgorithm()']]],
-  ['iwcoghelper_28',['IWCoGHelper',['../namespacelost.html#a789d628bbeab011d5552a6dc551b77a2',1,'lost']]],
+  ['iwcoghelper_28',['IWCoGHelper',['../namespacelost.html#a3da5dddd57655c938461fbac05f22851',1,'lost']]],
   ['iwcogminchange_29',['iWCoGMinChange',['../namespacelost.html#aad95264f15efbc0e15b439142007354c',1,'lost']]],
   ['iwcogparams_30',['IWCoGParams',['../structlost_1_1IWCoGParams.html',1,'lost']]]
 ];

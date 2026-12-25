@@ -100,7 +100,7 @@ var namespacelost =
     [ "IdentifyThirdStar", "namespacelost.html#a95cb98b7b4a9224b281e8ebf8f83acd4", null ],
     [ "InspectCatalog", "namespacelost.html#ada936d93de2f3661518d1215d73ade78", null ],
     [ "isFlagSet", "namespacelost.html#a9a6ccd2f576c452a68db8152dc2edb24", null ],
-    [ "IWCoGHelper", "namespacelost.html#a789d628bbeab011d5552a6dc551b77a2", null ],
+    [ "IWCoGHelper", "namespacelost.html#a3da5dddd57655c938461fbac05f22851", null ],
     [ "MagToBrightness", "namespacelost.html#afaf211d8769f3ec32766bc89fe0da918", null ],
     [ "NarrowCatalog", "namespacelost.html#a8b35fcb65dc5437a60a4740e8f9b7940", null ],
     [ "operator<<", "namespacelost.html#afd0ad3291fda13bb1bf50fb13906769c", null ],
