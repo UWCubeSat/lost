@@ -82,6 +82,28 @@ de=$(awk '/attitude_de/ {print int($2)}' <<<"$lost_output")
 roll=$(awk '/attitude_roll/ {print int($2)}' <<<"$lost_output")
 ((ra == 17 && de == 63 && roll == 12)) || fail "Tetra on real image gave attitude ($ra, $de, $roll)"
 
+# Issue #78: comparators must not print NaN when nothing matched. An exposure this short leaves
+# no stars above the centroid threshold, so there are no correct centroids or attitudes.
+lost_output=$(
+  ./lost pipeline \
+    --generate 1 \
+    --generate-seed 42 \
+    --fov 20 \
+    --generate-exposure 0.0001 \
+    --database "$tmp_dir/tetra.dat" \
+    --centroid-algo cog \
+    --star-id-algo tetra \
+    --attitude-algo dqm \
+    --compare-centroids \
+    --compare-attitudes 2>/dev/null
+)
+[[ $(get_value attitude_availability "$lost_output") == 0 ]] \
+  || fail "Expected no attitudes from an empty image"
+[[ $(get_value attitude_error_mean "$lost_output") == 0 ]] \
+  || fail "attitude_error_mean is not 0 for an empty image"
+[[ $(get_value centroids_mean_error "$lost_output") == 0 ]] \
+  || fail "centroids_mean_error is not 0 for an empty image"
+
 # Error handling
 ./lost pipeline --generate 1 --database "$tmp_dir/tetra.dat" --centroid-algo cog \
   --star-id-algo tetra --tetra-pairing bogus > /dev/null 2>&1 \

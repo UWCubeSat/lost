@@ -1172,7 +1172,10 @@ CentroidComparison CentroidsCompare(decimal threshold,
             result.numCorrectCentroids++;
         }
     }
-    result.meanError /= result.numCorrectCentroids;
+    // With no correct centroids, leave meanError at 0 instead of dividing 0 by 0 (NaN)
+    if (result.numCorrectCentroids > 0) {
+        result.meanError /= result.numCorrectCentroids;
+    }
 
     return result;
 }
@@ -1629,7 +1632,9 @@ static void PipelineComparatorAttitude(std::ostream &os,
         }
     }
 
-    decimal attitudeErrorMean = DECIMAL(attitudeErrorSum) / numCorrect;
+    // Issue #78: with no correct attitudes, print 0 instead of dividing 0 by 0 (NaN).
+    // attitude_availability 0 already tells the caller there was nothing to average.
+    decimal attitudeErrorMean = numCorrect > 0 ? DECIMAL(attitudeErrorSum) / numCorrect : 0;
     decimal fractionCorrect = DECIMAL(numCorrect) / expected.size();
     decimal fractionIncorrect = DECIMAL(numIncorrect) / expected.size();
 
